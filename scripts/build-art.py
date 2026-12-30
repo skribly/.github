@@ -65,32 +65,36 @@ def content(theme, product, words, left):
 
 
 def header(theme):
-    """The products stand round the mark and only breathe; one card at a time shows its second product."""
-    cx, cy, step = 870, 216, 4.5
-    nodes = [(690, 74, ("agent", "Skribly Agent"), ("recruitscout", "RecruitScout")), (1000, 58, ("skills", "agent-skills"), ("core", "Skribly Core")),
-             (1106, 146, ("tracker", "Tracker"), ("archive", "Archive")), (1118, 244, ("hub", "Hub"), ("lex", "Lex")),
-             (1052, 350, ("id", "Skribly ID"), ("ui", "Skribly UI")), (872, 382, ("feedback", "Feedback"), ("venue", "Venue")),
-             (688, 346, ("newsletter", "Newsletter"), ("api", "Skribly API")), (640, 214, ("docs", "Docs"), ("som", "SOM"))]
-    turns = [0, 4, 7, 2, 5, 1, 6, 3]
-    cycle = 2 * step * len(nodes)
-    fade = 25 / cycle
-    out, cards = [blocks(theme, [(1040, -60, 220, 220, 26), (-70, 330, 200, 160, 24), (470, 372, 190, 120, 22), (520, -70, 110, 120, 18)])], []
-    for i, (x, y, first, second) in enumerate(nodes):
-        bend = 24 if i % 2 else -24
-        path = f"M{cx} {cy}Q{(cx + x) / 2 + bend:.0f} {(cy + y) / 2 + bend:.0f} {x} {y}"
-        out += [f'<path d="{path}" fill="none" stroke="{theme["line"]}" stroke-width="1.8"/>', pulse(theme, path, turns[i] * 3 + 1, 24)]
-        wide = max(width(words, 19, "i", 600) for _, words in (first, second)) + 64
-        late = f'style="animation-delay:-{cycle / 2 - step * (turns[i] + 1):.1f}s"'
-        cards.append(f'<g transform="translate({x} {y})"><g class="float" style="animation-duration:{6 + i * 3 % 7 / 2:g}s;animation-delay:-{i * 1.7:.1f}s">{card(theme, -wide / 2, -24, wide, 48, 11)}'
-                     f'<g class="one" {late}>{content(theme, *first, -wide / 2)}</g><g class="two" {late}>{content(theme, *second, -wide / 2)}</g></g></g>')
-    out += cards + [card(theme, cx - 72, cy - 72, 144, 144, 28), mark("skribly", theme, cx - 52, cy - 54, 104)]
+    """Six cards and their lines turn slowly round the mark; a card stays upright and shows its next product every five
+    seconds. The circle is flattened into an ellipse, so every card is turned back and stretched back by as much."""
+    cx, cy, stay, turn, wide, high = 878, 215, 5, 72, 208, 163
+    places = [(210, "agent", "Skribly Agent", "core", "Skribly Core", "venue", "Venue"),
+              (270, "skills", "agent-skills", "ui", "Skribly UI", "recruitscout", "RecruitScout"),
+              (330, "tracker", "Tracker", "newsletter", "Newsletter", "archive", "Archive"),
+              (30, "hub", "Hub", "api", "Skribly API", "som", "SOM"),
+              (90, "id", "Skribly ID", "docs", "Docs", "lex", "Lex"),
+              (150, "feedback", "Feedback", "agent", "Skribly Agent", "skills", "agent-skills")]
+    turns = [0, 3, 1, 4, 2, 5]
+    cycle = 3 * stay
+    still = ' opacity="0"'
+    lines, cards = [], []
+    for i, (angle, *products) in enumerate(places):
+        shown = list(zip(products[::2], products[1::2]))
+        path = f"M0 0Q{wide / 2:g} 34 {wide} 0"
+        lines.append(f'<g transform="rotate({angle})"><path d="{path}" fill="none" stroke="{theme["line"]}" stroke-width="1.8"/>{pulse(theme, path, turns[i] * 3 + 1, 24)}</g>')
+        size = max(width(words, 19, "i", 600) for _, words in shown) + 64
+        change = 0.4 + turns[i] * stay / 6
+        faces = "".join(f'<g class="face"{"" if k == 0 else still} style="animation-delay:{(k - 1) * stay + change - cycle:.2f}s">{content(theme, *one, -size / 2)}</g>'
+                        for k, one in enumerate(shown))
+        cards.append(f'<g transform="rotate({angle}) translate({wide} 0) rotate({-angle})"><g class="back"><g transform="scale(1 {wide / high:.5f})">{card(theme, -size / 2, -24, size, 48, 11)}{faces}</g></g></g>')
+    ring = lambda inside: f'<g transform="translate({cx} {cy}) scale(1 {high / wide:.5f})"><g class="turn">{"".join(inside)}</g></g>'
+    out = [blocks(theme, [(1040, -60, 220, 220, 26), (-70, 330, 200, 160, 24), (470, 372, 190, 120, 22), (520, -70, 110, 120, 18)]),
+           ring(lines), card(theme, cx - 70, cy - 70, 140, 140, 28), mark("skribly", theme, cx - 50, cy - 52, 100), ring(cards)]
     out += [text(54, 180, "Skribly", 116, theme["ink"], "b", 800, track=-0.025), text(60, 236, "An open ecosystem", 36, theme["accent"], "b", 700),
             text(60, 276, "around AI agents", 36, theme["accent"], "b", 700),
             text(60, 326, "Private and non-commercial,", 22, theme["soft"], "i", 500), text(60, 356, "built by five developers.", 22, theme["soft"], "i", 500)]
-    css = CSS + (f".float{{animation:float 7s ease-in-out infinite}}@keyframes float{{0%,100%{{transform:translateY(-2.5px)}}50%{{transform:translateY(2.5px)}}}}"
-                 f".two{{opacity:0}}.one{{animation:one {cycle}s linear infinite}}.two{{animation:two {cycle}s linear infinite}}"
-                 f"@keyframes one{{0%,50%{{opacity:1}}{50 + fade:.3f}%,{100 - fade:.3f}%{{opacity:0}}100%{{opacity:1}}}}"
-                 f"@keyframes two{{0%,{50 + fade:.3f}%{{opacity:0}}{50 + 2 * fade:.3f}%,{100 - 2 * fade:.3f}%{{opacity:1}}{100 - fade:.3f}%,100%{{opacity:0}}}}")
+    css = CSS + (f".turn{{animation:turn {turn}s linear infinite}}.back{{animation:turn {turn}s linear infinite reverse}}@keyframes turn{{to{{transform:rotate(360deg)}}}}"
+                 f".face{{animation:face {cycle}s linear infinite}}@keyframes face{{0%{{opacity:0}}2.4%,33.3%{{opacity:1}}35.2%,100%{{opacity:0}}}}")
     draw("header", theme, 1200, 430, "Skribly, an open ecosystem around AI agents. Round the Skribly mark: Skribly Agent, agent-skills, Tracker, Hub, Skribly ID, Feedback, Newsletter and Docs, taking turns with Core, UI, API, RecruitScout, Lex, Venue, SOM and Archive.", out, css=css)
 
 
